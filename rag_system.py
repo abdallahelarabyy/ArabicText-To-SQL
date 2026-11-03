@@ -11,7 +11,7 @@ from llm import GeminiLLM
 class RAGSystem:
     """Main RAG system that combines embedding, vector DB, and LLM components."""
 
-    def __init__(self, gemini_api_key: str, model_name: str = "silma-ai/silma-embeddding-matryoshka-0.1"):
+    def __init__(self, gemini_api_key: str, model_name: str = "silma-ai/silma-embedding-matryoshka-v0.1"):
         """Initialize the RAG system.
 
         Args:
@@ -68,7 +68,7 @@ def main():
     """Main function to run the RAG system."""
     parser = argparse.ArgumentParser(description="RAG System for SQL Queries")
     parser.add_argument(
-        "--data", type=str, default="AR_spider.jsonl", help="Path to JSONL data file")
+        "--data", type=str, default="data/AR_spider.jsonl", help="Path to JSONL data file")
     parser.add_argument("--rebuild", action="store_true",
                         help="Force rebuild the index")
     parser.add_argument("--top_k", type=int, default=5,
@@ -79,14 +79,19 @@ def main():
                         help="Run in interactive mode")
     parser.add_argument("--question", type=str,
                         help="Question to answer (non-interactive mode)")
-    parser.add_argument("--model", type=str, default="silma-ai/silma-embeddding-matryoshka-0.1",
+    parser.add_argument("--model", type=str, default="silma-ai/silma-embedding-matryoshka-v0.1",
                         help="Name of the SentenceTransformer model to use")
 
     args = parser.parse_args()
 
-    # Load Gemini API key from environment variable or use default
-    gemini_api_key = os.environ.get(
-        "GEMINI_API_KEY", "REDACTED")
+    # Load Gemini API key from the environment (or a local .env file)
+    from dotenv import load_dotenv  # type: ignore
+    load_dotenv()
+    gemini_api_key = os.environ.get("GEMINI_API_KEY")
+    if not gemini_api_key:
+        raise RuntimeError(
+            "GEMINI_API_KEY is not set. Copy .env.example to .env and add your key, "
+            "or export it in your shell.")
 
     # Initialize the RAG system
     rag_system = RAGSystem(gemini_api_key=gemini_api_key,

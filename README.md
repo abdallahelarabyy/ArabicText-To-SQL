@@ -1,10 +1,10 @@
-# Arabic Text-to-SQL using RAG, Gemini, and Silma Matrioshka
+# Arabic Text-to-SQL using RAG, Gemini, and Silma Matryoshka
 
 ## Overview
 
 This project implements an Arabic Natural Language to SQL Translation system using a Retrieval-Augmented Generation (RAG) architecture. The goal is to enable Arabic-speaking users to interact with databases using natural language instead of writing SQL queries manually.
 
-The system combines semantic retrieval with Large Language Models (LLMs) to generate accurate SQL statements from Arabic questions. It utilizes Silma Matrioshka Embeddings for semantic search, Google Gemini for SQL generation, and FastAPI for serving the application.
+The system combines semantic retrieval with Large Language Models (LLMs) to generate accurate SQL statements from Arabic questions. It utilizes Silma Matryoshka Embeddings for semantic search, Google Gemini for SQL generation, and FastAPI for serving the application.
 
 ---
 
@@ -15,6 +15,7 @@ The system combines semantic retrieval with Large Language Models (LLMs) to gene
 * Semantic search using vector embeddings.
 * Google Gemini integration for SQL generation.
 * FastAPI REST API endpoints.
+* Built-in web interface for asking questions in the browser.
 * Arabic language support.
 * Example retrieval for context-aware SQL generation.
 
@@ -26,11 +27,11 @@ The system combines semantic retrieval with Large Language Models (LLMs) to gene
 User Question (Arabic)
           │
           ▼
-  Silma Matrioshka
+  Silma Matryoshka
      Embeddings
           │
           ▼
-   Vector Database
+   FAISS Vector Index
  (Semantic Retrieval)
           │
           ▼
@@ -54,25 +55,27 @@ User Question (Arabic)
 
 ## Dataset
 
-The system is built using the Arabic version of the Spider Dataset, a cross-domain semantic parsing benchmark.
+The system uses `data/AR_spider.jsonl`, which holds 6,396 question-SQL pairs from the [Spider](https://yale-lily.github.io/spider) cross-domain text-to-SQL benchmark (Yu et al., 2018). Each English question is paired with an Arabic translation.
 
-Dataset format:
+Example record:
 
 ```json
 {
-  "question": "ما هي أسماء الطالب الذين حضروا جميع الصفوف؟",
-  "query": "SELECT ...",
-  "db_id": "university"
+  "question": "How many heads of the departments are older than 56 ?",
+  "arabic": "كم عدد رؤساء الأقسام الذين تزيد أعمارهم عن 56 سنة؟",
+  "query": "SELECT count(*) FROM head WHERE age  >  56",
+  "db_id": "department_management"
 }
 ```
 
 ### Dataset Fields
 
-| Field    | Description                      |
-| -------- | -------------------------------- |
-| question | Arabic natural language question |
-| query    | Corresponding SQL query          |
-| db_id    | Target database identifier       |
+| Field    | Description                       |
+| -------- | --------------------------------- |
+| question | Original English question         |
+| arabic   | Arabic translation of the question |
+| query    | Corresponding SQL query           |
+| db_id    | Target database identifier        |
 
 ---
 
@@ -82,7 +85,7 @@ Dataset format:
 
 Each Arabic question is converted into a vector representation using:
 
-* Silma Matrioshka Embedding Model
+* [Silma Matryoshka Embedding Model](https://huggingface.co/silma-ai/silma-embedding-matryoshka-v0.1)
 
 These embeddings capture semantic meaning and enable similarity-based retrieval.
 
@@ -118,39 +121,104 @@ Carefully designed prompts guide Gemini to:
 
 ---
 
+## Getting Started
+
+### 1. Install dependencies
+
+```bash
+python -m venv venv
+source venv/bin/activate        # Windows: venv\Scriptsctivate
+pip install -r requirements.txt
+```
+
+### 2. Add your Gemini API key
+
+```bash
+cp .env.example .env
+# then edit .env and set GEMINI_API_KEY
+```
+
+Get a key from [Google AI Studio](https://aistudio.google.com/app/apikey). You can also set `GEMINI_MODEL` to choose a different Gemini model. The default is `gemini-2.5-flash`.
+
+### 3. Run the app
+
+```bash
+python rag_api.py
+```
+
+Open <http://localhost:8000> to use the web interface. The interactive API docs are at <http://localhost:8000/docs>.
+
+The first run downloads the embedding model and builds a FAISS index in `indexes/`. Later runs load the saved index.
+
+### Command-line usage
+
+```bash
+python rag_system.py --question "كم عدد رؤساء الأقسام الذين تزيد أعمارهم عن 56 سنة؟"
+python rag_system.py --interactive
+python rag_system.py --rebuild --question "..."   # force-rebuild the index
+```
+
+---
+
 ## API Endpoints
 
-### Translate Arabic Question
+### Generate SQL from an Arabic question
 
 ```http
-POST /translate
+POST /query
 ```
 
 Request:
 
 ```json
 {
-  "question": "كم عدد الطلاب الذين سجلوا في مادة الرياضيات؟"
+  "question": "كم عدد رؤساء الأقسام الذين تزيد أعمارهم عن 56 سنة؟",
+  "top_k": 5
 }
 ```
+
+`top_k` sets how many similar examples are retrieved for the prompt. It is optional and defaults to 5.
 
 Response:
 
 ```json
 {
-  "sql": "SELECT COUNT(*) FROM enrollment WHERE course='رياضيات';"
+  "sql_query": "SELECT count(*) FROM head WHERE age > 56"
+}
+```
+
+### Build or rebuild the index
+
+```http
+POST /build_index
+```
+
+Request:
+
+```json
+{
+  "jsonl_path": "data/AR_spider.jsonl",
+  "force_rebuild": true
 }
 ```
 
 ---
 
-### Retrieve Examples
+## Project Structure
 
-```http
-GET /examples
 ```
-
-Returns sample Question-SQL pairs for testing and debugging.
+├── data/
+│   └── AR_spider.jsonl   # Arabic Spider question-SQL pairs
+├── static/
+│   └── index.html        # Web interface
+├── embedding.py          # Silma Matryoshka embedding wrapper (SentenceTransformers)
+├── vector_db.py          # FAISS index: build, save, load, search
+├── llm.py                # Gemini prompt construction and SQL extraction
+├── rag_system.py         # RAG pipeline + command-line interface
+├── rag_api.py            # FastAPI app
+├── requirements.txt
+└── .env.example
+```
 
 ---
 
@@ -160,8 +228,8 @@ Returns sample Question-SQL pairs for testing and debugging.
 * FastAPI
 * Google Gemini
 * Retrieval-Augmented Generation (RAG)
-* Silma Matrioshka Embeddings
-* Vector Database
+* Silma Matryoshka Embeddings
+* FAISS
 * JSONL Dataset
 * SQL
 * Natural Language Processing (NLP)
@@ -173,15 +241,13 @@ Returns sample Question-SQL pairs for testing and debugging.
 ### Input
 
 ```text
-كم عدد الطلاب الذين سجلوا في مادة الرياضيات؟
+كم عدد رؤساء الأقسام الذين تزيد أعمارهم عن 56 سنة؟
 ```
 
-### Generated SQL
+### Expected SQL (from the dataset)
 
 ```sql
-SELECT COUNT(*) 
-FROM enrollment
-WHERE course = 'رياضيات';
+SELECT count(*) FROM head WHERE age > 56
 ```
 
 ---
@@ -201,7 +267,7 @@ WHERE course = 'رياضيات';
 * Fine-tune Arabic embedding models.
 * Add schema-aware retrieval.
 * Integrate execution feedback for query validation.
-* Develop a web-based user interface.
+* Report execution accuracy on the Spider dev set.
 
 ---
 

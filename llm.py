@@ -1,3 +1,5 @@
+import os
+
 import google.generativeai as genai  # type: ignore
 from typing import List, Dict, Any, Optional
 
@@ -14,8 +16,8 @@ class GeminiLLM:
         self.api_key = api_key
         genai.configure(api_key=api_key)
 
-        # Get default model
-        self.model = genai.GenerativeModel('gemini-1.5-flash')
+        # Gemini model to use (override with the GEMINI_MODEL environment variable)
+        self.model = genai.GenerativeModel(os.environ.get('GEMINI_MODEL', 'gemini-2.5-flash'))
 
     def generate_response(self,
                           query: str,

@@ -6,20 +6,25 @@ from fastapi.responses import FileResponse  # type: ignore
 from fastapi.staticfiles import StaticFiles  # type: ignore
 from pydantic import BaseModel  # type: ignore
 
+from dotenv import load_dotenv  # type: ignore
+
 from rag_system import RAGSystem  # Your RAG logic
 
 
-# Load Gemini API key
-gemini_api_key = os.environ.get(
-    "GEMINI_API_KEY", "REDACTED"
-)
+# Load Gemini API key from the environment (or a local .env file)
+load_dotenv()
+gemini_api_key = os.environ.get("GEMINI_API_KEY")
+if not gemini_api_key:
+    raise RuntimeError(
+        "GEMINI_API_KEY is not set. Copy .env.example to .env and add your key, "
+        "or export it in your shell.")
 
 # Initialize RAG system
 rag_system = RAGSystem(gemini_api_key=gemini_api_key)
 
 # Build or load the index on startup
 try:
-    rag_system.build_index("AR_spider.jsonl", force_rebuild=False)
+    rag_system.build_index("data/AR_spider.jsonl", force_rebuild=False)
 except Exception as e:
     print(f"Warning: Could not load or build index: {e}")
 
@@ -55,7 +60,7 @@ class QueryResponse(BaseModel):
 
 
 class BuildIndexRequest(BaseModel):
-    jsonl_path: str = "AR_spider.jsonl"
+    jsonl_path: str = "data/AR_spider.jsonl"
     force_rebuild: bool = False
 
 # Add these request/response models

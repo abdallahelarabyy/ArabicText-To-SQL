@@ -8,7 +8,7 @@ import random
 class SilmaEmbedding:
     """Class to handle embeddings using the Silma Matryoshka model with SentenceTransformer."""
 
-    def __init__(self, model_name: str = "silma-ai/silma-embeddding-matryoshka-0.1"):
+    def __init__(self, model_name: str = "silma-ai/silma-embedding-matryoshka-v0.1"):
         """Initialize the embedding model.
 
         Args:
