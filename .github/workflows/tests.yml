@@ -1,0 +1,20 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      # Unit tests mock the Gemini API and do not need the embedding model,
+      # so only the lightweight dependencies are installed.
+      - run: pip install "google-genai>=1.0" python-dotenv pytest
+      - run: pytest -q

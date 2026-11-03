@@ -1,4 +1,5 @@
 import os
+import sys
 from typing import Optional
 from fastapi import FastAPI, HTTPException  # type: ignore
 from fastapi.middleware.cors import CORSMiddleware  # type: ignore
@@ -10,6 +11,12 @@ from dotenv import load_dotenv  # type: ignore
 
 from rag_system import RAGSystem  # Your RAG logic
 
+
+# Questions and logs contain Arabic; on Windows a redirected stdout defaults to a
+# legacy code page and print() would raise UnicodeEncodeError, so force UTF-8.
+for _stream in (sys.stdout, sys.stderr):
+    if hasattr(_stream, "reconfigure"):
+        _stream.reconfigure(encoding="utf-8", errors="replace")
 
 # Load Gemini API key from the environment (or a local .env file)
 load_dotenv()

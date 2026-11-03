@@ -8,3 +8,7 @@ venv/
 
 # Generated FAISS index
 indexes/
+
+# Evaluation output
+results/
+.pytest_cache/

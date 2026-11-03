@@ -1,5 +1,7 @@
 # Arabic Text-to-SQL using RAG, Gemini, and Silma Matryoshka
 
+[![tests](https://github.com/abdallahelarabyy/ArabicText-To-SQL/actions/workflows/tests.yml/badge.svg)](https://github.com/abdallahelarabyy/ArabicText-To-SQL/actions/workflows/tests.yml)
+
 ## Overview
 
 This project implements an Arabic Natural Language to SQL Translation system using a Retrieval-Augmented Generation (RAG) architecture. The goal is to enable Arabic-speaking users to interact with databases using natural language instead of writing SQL queries manually.
@@ -18,6 +20,8 @@ The system combines semantic retrieval with Large Language Models (LLMs) to gene
 * Built-in web interface for asking questions in the browser.
 * Arabic language support.
 * Example retrieval for context-aware SQL generation.
+* Evaluation script with exact-match and execution-accuracy metrics, leak-free retrieval.
+* Docker image and unit tests (GitHub Actions).
 
 ---
 
@@ -158,6 +162,51 @@ python rag_system.py --interactive
 python rag_system.py --rebuild --question "..."   # force-rebuild the index
 ```
 
+### Docker
+
+```bash
+docker build -t arabic-text-to-sql .
+docker run --env-file .env -p 8000:8000 arabic-text-to-sql
+```
+
+### Tests
+
+```bash
+pip install pytest
+pytest
+```
+
+The unit tests mock the Gemini API, so they need no API key or model download.
+
+---
+
+## Evaluation
+
+### Retrieval quality (measured)
+
+Measured on 300 randomly sampled Arabic questions. Each question's own entry, and any entry with the same question text, was excluded from the index, so a question can never retrieve itself.
+
+| Metric | Value |
+| --- | --- |
+| Top-1 retrieved example is from the correct database | **80.7%** |
+| Exact gold SQL appears among the top-5 retrieved examples | **42.3%** |
+
+Retrieval usually lands on the right database, so Gemini sees real table and column names. For about 4 in 10 questions, Spider also contains a paraphrase with exactly the same SQL.
+
+### End-to-end SQL accuracy
+
+`evaluate.py` runs the full pipeline (retrieval + Gemini) on a random sample, with the same self-exclusion. It reports:
+
+* **Exact match:** the normalized generated SQL equals the gold SQL. This is stricter than Spider's official component match.
+* **Execution accuracy:** both queries return the same rows. This needs the [Spider databases](https://yale-lily.github.io/spider).
+
+```bash
+python evaluate.py --limit 100 --delay 4                             # exact match only
+python evaluate.py --limit 100 --spider-db-dir spider/database       # + execution accuracy
+```
+
+Per-example predictions are saved to `results/eval_predictions.jsonl` and the summary to `results/eval_summary.json`.
+
 ---
 
 ## API Endpoints
@@ -216,6 +265,10 @@ Request:
 ├── llm.py                # Gemini prompt construction and SQL extraction
 ├── rag_system.py         # RAG pipeline + command-line interface
 ├── rag_api.py            # FastAPI app
+├── evaluate.py           # End-to-end evaluation (EM / execution accuracy)
+├── sql_eval.py           # SQL normalization and execution comparison
+├── tests/                # Unit tests (Gemini mocked)
+├── Dockerfile
 ├── requirements.txt
 └── .env.example
 ```
@@ -226,7 +279,7 @@ Request:
 
 * Python
 * FastAPI
-* Google Gemini
+* Google Gemini (`google-genai` SDK)
 * Retrieval-Augmented Generation (RAG)
 * Silma Matryoshka Embeddings
 * FAISS
@@ -267,7 +320,8 @@ SELECT count(*) FROM head WHERE age > 56
 * Fine-tune Arabic embedding models.
 * Add schema-aware retrieval.
 * Integrate execution feedback for query validation.
-* Report execution accuracy on the Spider dev set.
+* Include the database schema (from Spider's `tables.json`) in the prompt.
+* Publish end-to-end EM / execution-accuracy results with `evaluate.py`.
 
 ---
 

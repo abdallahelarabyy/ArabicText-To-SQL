@@ -123,17 +123,23 @@ class VectorDB:
         print(
             f"Loaded index with {self.index.ntotal} vectors and {len(self.chunks)} chunks")
 
-    def search(self, query: str, db_id: Optional[str] = None, top_k: int = 5) -> List[Dict[str, Any]]:
+    def search(self, query: str, db_id: Optional[str] = None, top_k: int = 5,
+               exclude_indices: Optional[set] = None) -> List[Dict[str, Any]]:
         """Search the FAISS index for similar chunks.
 
         Args:
             query: The query text
             db_id: Optional database ID to filter results
             top_k: Number of results to return
+            exclude_indices: Chunk indices to leave out of the results (used by the
+                evaluation so a question can never retrieve itself)
 
         Returns:
-            List of most similar chunks with similarity scores
+            List of most similar chunks with L2 distances as 'score' (lower is more similar)
         """
+        exclude_indices = exclude_indices or set()
+        requested_k = top_k
+        top_k = top_k + len(exclude_indices)
         if self.index is None:
             raise ValueError(
                 "No index to search. Call build_index or load_index first.")
@@ -157,6 +163,7 @@ class VectorDB:
 
             # Map back to original indices
             result_indices = [indices[i] for i in i_indices[0]]
+            distances = distances[0]
         else:
             # Search the entire index
             distances, result_indices = self.index.search(
@@ -167,7 +174,11 @@ class VectorDB:
         # Get the actual chunks
         results = []
         for i, idx in enumerate(result_indices):
-            if idx < len(self.chunks):  # Safety check
+            if len(results) >= requested_k:
+                break
+            if idx in exclude_indices:
+                continue
+            if 0 <= idx < len(self.chunks):  # Safety check (FAISS returns -1 when short)
                 chunk = self.chunks[idx]
                 results.append({
                     'chunk': chunk,

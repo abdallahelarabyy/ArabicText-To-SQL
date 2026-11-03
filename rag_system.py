@@ -1,6 +1,7 @@
 import argparse
 import json
 import os
+import sys
 from typing import Optional
 
 from embedding import SilmaEmbedding
@@ -83,6 +84,11 @@ def main():
                         help="Name of the SentenceTransformer model to use")
 
     args = parser.parse_args()
+
+    # Force UTF-8 console output so Arabic questions print on Windows too
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
 
     # Load Gemini API key from the environment (or a local .env file)
     from dotenv import load_dotenv  # type: ignore
